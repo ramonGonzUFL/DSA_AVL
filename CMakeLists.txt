@@ -21,19 +21,19 @@ include_directories(src)
 
 add_executable(Main
         src/main.cpp # your main file
-        # add your own header files below - should be automatically added in CLion
-        # example (can also separate with newlines):
-        # src/AVL.h src/AVL.cpp
+        # Header files should be included in the source files by the cpp preprocessor, and will only waste computation generating empty object files if put here.
+        src/avl.cpp
+        src/commands.cpp
         )
-        
+
 # These tests can use the Catch2-provided main
 add_executable(Tests
         test/test.cpp # your test file
-        # add your own header files below - should be automatically added in CLion
-        # example (can also separate with newlines):
-        # src/AVL.h src/AVL.cpp
+        # Header files should be included in the source files by the cpp preprocessor, and will only waste computation generating empty object files if put here.
+        src/avl.cpp
+        src/commands.cpp
         )
-        
+
 target_link_libraries(Tests PRIVATE Catch2::Catch2WithMain) #link catch to test.cpp file
 # the name here must match that of your testing executable (the one that has test.cpp)
 

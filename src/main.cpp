@@ -1,8 +1,13 @@
+/**
+ * Ramon Gonzalez Fernandez
+ * 98781382
+ */
+
+#include "commands.hpp"
 #include <iostream>
 
-using namespace std;
+int main() {
+  command_parser(std::cin, std::cout);
 
-int main(){
-	cout << "Hello AVL!\n";
-	return 0;
+  return 0;
 }
