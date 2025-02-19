@@ -56,7 +56,9 @@ TEST_CASE("Check rotation cases and insert", "[flag]") {
   REQUIRE(output.str() == "successful\nsuccessful\nsuccessful\n2\nTestFirst, "
                           "TestSecond, TestThird\n");
 
+  input.str("");
   input.clear();
+  output.str("");
   output.clear();
 
   // Check that RL properly rotates (by inserting increasing only)
@@ -71,7 +73,9 @@ TEST_CASE("Check rotation cases and insert", "[flag]") {
   REQUIRE(output.str() == "successful\nsuccessful\nsuccessful\n2\nTestFirst, "
                           "TestSecond, TestThird\n");
 
+  input.str("");
   input.clear();
+  output.str("");
   output.clear();
 
   // Check that LR properly rotates (by inserting increasing only)
@@ -86,7 +90,9 @@ TEST_CASE("Check rotation cases and insert", "[flag]") {
   REQUIRE(output.str() == "successful\nsuccessful\nsuccessful\n2\nTestFirst, "
                           "TestSecond, TestThird\n");
 
+  input.str("");
   input.clear();
+  output.str("");
   output.clear();
 
   // Check that LL properly rotates (by inserting increasing only)
@@ -101,7 +107,9 @@ TEST_CASE("Check rotation cases and insert", "[flag]") {
   REQUIRE(output.str() == "successful\nsuccessful\nsuccessful\n2\nTestFirst, "
                           "TestSecond, TestThird\n");
 
+  input.str("");
   input.clear();
+  output.str("");
   output.clear();
 }
 
@@ -192,7 +200,7 @@ TEST_CASE("Check adding 100, then removing 10", "[flag]") {
 
   // Sort the vector by id
   std::sort(students.begin(), students.end(),
-            [&](const Student &a, const Student &b) { return a.id > b.id; });
+            [&](const Student &a, const Student &b) { return a.id < b.id; });
 
   input << "printInorder" << std::endl;
 
@@ -211,4 +219,26 @@ TEST_CASE("Check adding 100, then removing 10", "[flag]") {
   command_parser(input, real_output);
 
   REQUIRE(expected_output.str() == real_output.str());
+}
+
+TEST_CASE("Example removeInorder", "[flag]") {
+  std::stringstream input;
+
+  input << "insert \"RaygunThree\" 11111121\n";
+  input << "insert \"RaygunFour\" 11111122\n";
+  input << "insert \"RaygunFive\" 11111123\n";
+  input << "insert \"RaygunSix\" 11111124\n";
+  input << "insert \"RaygunTwo\" 11111114\n";
+  input << "insert \"RaygunOne\" 11111104\n";
+  input << "removeInorder 3\n"; // Remove Raygun4
+  input << "printInorder\n";
+
+  std::stringstream output;
+
+  command_parser(input, output);
+
+  REQUIRE(output.str() ==
+          "successful\nsuccessful\nsuccessful\nsuccessful\nsuccessful\n"
+          "successful\nsuccessful\nRaygunOne, RaygunTwo, RaygunThree, "
+          "RaygunFive, RaygunSix\n");
 }

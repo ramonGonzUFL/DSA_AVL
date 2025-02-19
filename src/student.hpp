@@ -22,8 +22,9 @@ struct Student {
   inline Student(const Student &&student)
       : id(student.id), name(student.name) {}
 
-  inline bool operator<(const Student &other) { return id < other.id; }
-  inline bool operator>(const Student &other) { return id > other.id; }
+  inline bool operator<(const Student &other) const { return id < other.id; }
+  inline bool operator>(const Student &other) const { return id > other.id; }
+  inline bool operator==(const Student &other) const { return id == other.id; }
 
   inline Student &operator=(Student &&other) {
     id = other.id;

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <iostream>
 #include <stack>
 #include <stdexcept>
 
@@ -21,8 +22,8 @@ template <class T> class AVLNode {
   AVLNode<T> *right = nullptr;
 
   // Cached info about height and balance (needed to make balancing not O(n)).
-  std::size_t height;
-  std::size_t balance;
+  int height = 0;
+  int balance = 0;
 
   AVLNode(T &&item) : value(std::move(item)) {}
   AVLNode() = delete;
@@ -36,9 +37,59 @@ template <class T> class AVLNode {
     }
   }
 
-  AVLNode<T> *rotateLeft();
-  AVLNode<T> *rotateRight();
+  // This has no loops or recursion, so it takes O(1) time.
+  AVLNode<T> *rotateLeft() {
+    if (right == nullptr)
+      return this;
 
+    auto newRoot = right;
+    right = newRoot->left;
+    newRoot->left = this;
+
+    recalculateHeightBalance();
+    newRoot->recalculateHeightBalance();
+
+    return newRoot;
+  }
+  // This has no loops or recursion, so it takes O(1) time.
+  AVLNode<T> *rotateRight() {
+    if (left == nullptr)
+      return this;
+
+    auto newRoot = left;
+    left = newRoot->right;
+    newRoot->right = this;
+
+    recalculateHeightBalance();
+    newRoot->recalculateHeightBalance();
+
+    return newRoot;
+  }
+
+  // This balances this node of the tree (without recursion), doing 2 O(1)
+  // rotations if necessary, making it O(1).
+  AVLNode<T> *balanceSubtree() {
+    if (balance == 2) {
+      if (left->balance == 1) {
+        return rotateRight();
+      } else if (left->balance == -1) {
+        left = left->rotateLeft();
+        return rotateRight();
+      }
+    } else if (balance == -2) {
+      if (right->balance == -1) {
+        return rotateLeft();
+      } else if (right->balance == 1) {
+        right = right->rotateRight();
+        return rotateLeft();
+      }
+    }
+    return this;
+  }
+
+  // This is O(1) as it does not loop at all.
+  // This requires that the left/right branches have been recalculated (order
+  // matters).
   inline void recalculateHeightBalance() {
     height = 0;
     if (left != nullptr)
@@ -46,29 +97,100 @@ template <class T> class AVLNode {
 
     if (right != nullptr && right->height + 1 > height)
       height = right->height + 1;
+
+    balance = (left == nullptr ? 0 : (left->height + 1)) -
+              (right == nullptr ? 0 : (right->height + 1));
   }
 
-  // Balances this node, returning the new root node. i.e
-  // this->left = this->left.selfBalance()
-  AVLNode<T> *selfBalance() {}
-
   bool insert(T &&item) {
+    bool success = false;
     if (item < value) {
       if (left == nullptr) {
         left = new AVLNode<T>(std::move(item));
-        return true;
+        success = true;
       } else {
-        return left->insert(std::move(item));
+        success = left->insert(std::move(item));
+      }
+
+      if (success) {
+        left->recalculateHeightBalance();
+        left = left->balanceSubtree();
+        return true;
       }
     } else if (item > value) {
       if (right == nullptr) {
         right = new AVLNode<T>(std::move(item));
-        return true;
+        success = true;
       } else {
-        return right->insert(std::move(item));
+        success = right->insert(std::move(item));
       }
+
+      if (success) {
+        right->recalculateHeightBalance();
+        right = right->balanceSubtree();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // This is O(logn) if the node has 2 children as it needs to find the next
+  // inorder value to replace itself. With 1 child, it's O(1) The caller is
+  // responsible for deleting the old pointer and rebalancing everything above
+  // the returned node. (i.e parents going up)
+  AVLNode<T> *remove() {
+    if (left == nullptr && right == nullptr) {
+      return nullptr;
+    } else if (left == nullptr) {
+      // only right exists
+      return right;
+    } else if (right == nullptr) {
+      // only left exists
+      return left;
     } else {
-      return false;
+      // Both left and right exist.
+      // Generally we want the leftmost child of the right node as the new root.
+      auto current = right;
+      auto prev = this;
+
+      while (current->left != nullptr) {
+        prev = current;
+        current = current->left;
+      }
+
+      if (prev == this) {
+        current->left = this->left;
+      } else {
+        prev->left = current->right;
+        current->left = left;
+        current->right = right;
+      }
+
+      // Rebalancing (O(logn) * O(1))
+      std::stack<AVLNode<T> *> stack;
+      stack.push(current);
+      stack.push(current->right);
+
+      while (stack.top() != nullptr) {
+        stack.push(stack.top()->left);
+      }
+
+      // top is null, so remove it.
+      stack.pop();
+
+      while (stack.size() >= 2) {
+        auto current = stack.top();
+        stack.pop();
+        auto parent = stack.top();
+        current->recalculateHeightBalance();
+        if (parent->left == current) {
+          parent->left = current->balanceSubtree();
+        } else if (parent->right == current) {
+          parent->right = current->balanceSubtree();
+        }
+      }
+
+      return current;
     }
   }
 
@@ -85,6 +207,14 @@ template <class T> class AVLTreeInorder {
     std::stack<AVLNode<T> *> stack;
 
   public:
+    // Required typedefs for STL compatibility (only used in removeInorder for
+    // std::advance, but added for correctness)
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using pointer = T *;
+    using reference = T &;
+    using iterator_category = std::forward_iterator_tag;
+
     Iterator() {}
     Iterator(AVLTree<T> &tree) {
       auto current = tree.root;
@@ -101,6 +231,7 @@ template <class T> class AVLTreeInorder {
       if (stack.empty())
         return *this;
 
+      // If there is a right branch, go into it (and as far left as you can)
       if (stack.top()->right != nullptr) {
         auto current = stack.top()->right;
 
@@ -109,6 +240,8 @@ template <class T> class AVLTreeInorder {
           current = current->left;
         }
       } else {
+        // If no right branch, go up a level (until you aren't on a right branch
+        // anymore, since those are already explored.)
         auto current = stack.top();
         stack.pop();
         while (!stack.empty() && stack.top()->right == current) {
@@ -143,6 +276,14 @@ template <class T> class AVLTreePreorder {
     std::stack<AVLNode<T> *> stack;
 
   public:
+    // Required typedefs for STL compatibility (only used in removeInorder for
+    // std::advance, but added for correctness)
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using pointer = T *;
+    using reference = T &;
+    using iterator_category = std::forward_iterator_tag;
+
     Iterator() {}
     Iterator(AVLTree<T> &tree) { stack.push(tree.root); }
 
@@ -152,6 +293,8 @@ template <class T> class AVLTreePreorder {
       if (stack.empty())
         return *this;
 
+      // Add the right and left branches to the stack so that left is LIFO, then
+      // right when it finishes.
       auto top = stack.top();
       stack.pop();
       if (top->right != nullptr) {
@@ -187,6 +330,14 @@ template <class T> class AVLTreePostorder {
     std::stack<AVLNode<T> *> stack;
 
   public:
+    // Required typedefs for STL compatibility (only used in removeInorder for
+    // std::advance, but added for correctness)
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using pointer = T *;
+    using reference = T &;
+    using iterator_category = std::forward_iterator_tag;
+
     Iterator() {}
     Iterator(AVLTree<T> &tree) {
       auto current = tree.root;
@@ -203,6 +354,11 @@ template <class T> class AVLTreePostorder {
       if (stack.empty())
         return *this;
 
+      // remove the current branch from the stack, and if it was a left branch,
+      // go to the right branch of the parent, (recursing down the left side.)
+      // This will explore all children before it explores the parent, since the
+      // iterator needs to come from the right branch to avoid going back down
+      // into children.
       auto current = stack.top();
       stack.pop();
       if (!stack.empty() && stack.top()->left == current) {
@@ -245,13 +401,95 @@ public:
     root = nullptr;
   }
 
+  int getHeight() { return (root == nullptr ? 0 : root->height + 1); }
+
   bool insert(T &&item) {
     if (root == nullptr) {
       root = new AVLNode<T>(std::move(item));
       return true;
     } else {
-      return root->insert(std::move(item));
+      auto success = root->insert(std::move(item));
+
+      if (success) {
+        root->recalculateHeightBalance();
+        root = root->balanceSubtree();
+        return true;
+      }
     }
+    return false;
+  }
+
+  bool remove(const T &item) {
+    // IMPL detail, item reference could be invalid after deleting the owner
+    // node.
+    if (root == nullptr)
+      return false;
+    if (item == root->value) {
+      auto old = root;
+      root = root->remove();
+      delete old;
+
+      root->recalculateHeightBalance();
+      root = root->balanceSubtree();
+
+      return true;
+    }
+
+    std::stack<AVLNode<T> *> explored;
+    auto current = root;
+    bool success = false;
+
+    while (current != nullptr) {
+      explored.push(current);
+      if (item < current->value) {
+        // left
+        if (current->left != nullptr && current->left->value == item) {
+          auto old = current->left;
+          current->left = current->left->remove();
+          delete old;
+
+          explored.push(current);
+          success = true;
+          break;
+        }
+        current = current->left;
+      } else if (item > current->value) {
+        // right
+        if (current->right != nullptr && current->right->value == item) {
+          auto old = current->right;
+          current->right = current->right->remove();
+          delete old;
+
+          explored.push(current);
+          success = true;
+          break;
+        }
+        current = current->right;
+      } else {
+        break;
+      }
+    }
+
+    while (!explored.empty() && success) {
+      auto current = explored.top();
+      explored.pop();
+
+      if (explored.empty()) {
+        // root
+        root->recalculateHeightBalance();
+        root = root->balanceSubtree();
+      } else {
+        auto parent = explored.top();
+        current->recalculateHeightBalance();
+        if (parent->left == current) {
+          parent->left = current->balanceSubtree();
+        } else if (parent->right == current) {
+          parent->right = current->balanceSubtree();
+        }
+      }
+    }
+
+    return success;
   }
 
   inline AVLTreeInorder<T> inorder() { return AVLTreeInorder<T>(*this); }
@@ -259,7 +497,7 @@ public:
   inline AVLTreePostorder<T> postorder() { return AVLTreePostorder<T>(*this); }
 
   // Find a node using a compare function. a < b -> comp(a,b) < 0
-  T *find(std::function<int(const T &)> &f) {
+  T *find(std::function<int(const T &)> f) {
     auto current = root;
 
     while (current != nullptr) {
@@ -273,18 +511,32 @@ public:
         current = current->left;
     }
 
-    return current;
+    return nullptr;
   }
   // Find a node using a linear search. necessary when searching for a non-index
   // key.
-  T *find_linear(std::function<bool(const T &)> &f) {
-    for (auto item : inorder()) {
+  T *find_linear(std::function<bool(const T &)> f) {
+    for (auto &item : inorder()) {
       if (f(item)) {
         return &item;
       }
     }
 
     return nullptr;
+  }
+
+  void debug_print() {
+    debug_print(root, 0);
+    std::cerr << std::endl;
+  }
+  void debug_print(AVLNode<T> *node, int level) {
+    if (node != nullptr) {
+      debug_print(node->left, level + 1);
+
+      std::cerr << std::string(level * 4, ' ') << node->value << std::endl;
+
+      debug_print(node->right, level + 1);
+    }
   }
 
   friend class AVLTreeInorder<T>;

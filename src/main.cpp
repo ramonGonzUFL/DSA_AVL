@@ -2,7 +2,6 @@
  * Ramon Gonzalez Fernandez
  * 98781382
  */
-
 #include "commands.hpp"
 #include <iostream>
 
