@@ -1,7 +1,7 @@
 #include "commands.hpp"
 #include "avl.hpp"
 #include "student.hpp"
-#include <charconv>
+#include <exception>
 #include <iterator>
 
 /**
@@ -9,7 +9,7 @@
  * Stores the read value into output.
  * Takes in where the number should start.
  */
-int readNum(const std::string &command, std::size_t start, int &output) {
+int read_num(const std::string &command, std::size_t start, int &output) {
   int l = 0;
   for (auto it = command.begin() + start; it < command.end(); it++) {
     if (*it >= '0' || *it <= '9') {
@@ -18,10 +18,14 @@ int readNum(const std::string &command, std::size_t start, int &output) {
       break;
   }
 
-  auto result = std::from_chars(command.data() + start,
-                                command.data() + start + l, output);
+  try {
+    output = std::stoi(
+        std::string(command.data() + start, command.data() + start + l));
 
-  return result.ec == std::errc() ? l : -1;
+    return l;
+  } catch (const std::exception &e) {
+    return -1;
+  }
 }
 
 /**
@@ -29,12 +33,13 @@ int readNum(const std::string &command, std::size_t start, int &output) {
  * Stores the read id into output.
  * Takes in where the id should start.
  */
-int readID(const std::string &command, std::size_t start, std::string &output) {
+int read_id(const std::string &command, std::size_t start,
+            std::string &output) {
   if (start > command.length() - 8)
     return -1;
 
-  auto idEnd = command.begin() + start + 8;
-  for (auto it = command.begin() + start; it < idEnd; it++) {
+  auto id_end = command.begin() + start + 8;
+  for (auto it = command.begin() + start; it < id_end; it++) {
     if (*it < '0' || *it > '9')
       return -1;
   }
@@ -50,8 +55,8 @@ int readID(const std::string &command, std::size_t start, std::string &output) {
  * Stores the read string into output. (This does not include quotes)
  * Takes in where the string should start.
  */
-int readName(const std::string &command, std::size_t start,
-             std::string &output) {
+int read_name(const std::string &command, std::size_t start,
+              std::string &output) {
   if (command[start] != '"' &&
       start > command.length() - 2) // Needs to at least consume the quotes
     return -1;
@@ -79,7 +84,16 @@ int readName(const std::string &command, std::size_t start,
 void command_parser(std::istream &input, std::ostream &output) {
   AVLTree<Student> tree;
 
-  while (!input.eof()) {
+  std::string command_count;
+  std::getline(input, command_count);
+
+  int remaining_commands;
+
+  remaining_commands = std::stoi(command_count);
+
+  while (!input.eof() && remaining_commands > 0) {
+    --remaining_commands;
+
     std::string command;
     std::getline(input, command);
 
@@ -95,7 +109,7 @@ void command_parser(std::istream &input, std::ostream &output) {
       std::string name;
       std::string id;
 
-      int name_size = readName(command, offset, name);
+      int name_size = read_name(command, offset, name);
 
       if (name_size == -1) {
         output << "unsuccessful" << std::endl;
@@ -104,7 +118,7 @@ void command_parser(std::istream &input, std::ostream &output) {
 
       offset += name_size + 1;
 
-      int id_size = readID(command, offset, id);
+      int id_size = read_id(command, offset, id);
 
       if (id_size == -1 ||
           (std::size_t)(offset + id_size) != command.length()) {
@@ -124,7 +138,7 @@ void command_parser(std::istream &input, std::ostream &output) {
 
       std::string search_string;
 
-      int id_size = readID(command, offset, search_string);
+      int id_size = read_id(command, offset, search_string);
 
       if (id_size != -1 &&
           (std::size_t)(offset + id_size) == command.length()) {
@@ -150,7 +164,7 @@ void command_parser(std::istream &input, std::ostream &output) {
 
       std::string search_string;
 
-      int id_size = readID(command, offset, search_string);
+      int id_size = read_id(command, offset, search_string);
 
       if (id_size != -1 &&
           (std::size_t)(offset + id_size) == command.length()) {
@@ -170,17 +184,20 @@ void command_parser(std::istream &input, std::ostream &output) {
         continue;
       }
 
-      int name_size = readName(command, offset, search_string);
+      int name_size = read_name(command, offset, search_string);
 
       if (name_size != -1 &&
           (std::size_t)(offset + name_size) == command.length()) {
 
-        auto found = tree.find_linear(
-            [&](const Student &other) { return search_string == other.name; });
+        bool fail = true;
+        for (auto &item : tree.inorder()) {
+          if (item.name == search_string) {
+            fail = false;
+            output << item.id << std::endl;
+          }
+        }
 
-        if (found != nullptr) {
-          output << found->id << std::endl;
-        } else {
+        if (fail) {
           output << "unsuccessful" << std::endl;
         }
 
@@ -234,7 +251,7 @@ void command_parser(std::istream &input, std::ostream &output) {
     } else if (command.compare(0, 15, "printLevelCount") == 0 &&
                command.size() == 15) {
       // This simply prints the height of the tree.
-      output << tree.getHeight() << std::endl;
+      output << tree.get_height() << std::endl;
 
     } else if (command.compare(0, 14, "removeInorder ") == 0) {
       // This removes an element using the inorder iterator.
@@ -244,7 +261,7 @@ void command_parser(std::istream &input, std::ostream &output) {
       int offset = 14;
 
       int out = 0;
-      int num_len = readNum(command, offset, out);
+      int num_len = read_num(command, offset, out);
 
       if (num_len != -1 &&
           (std::size_t)(offset + num_len) == command.length()) {

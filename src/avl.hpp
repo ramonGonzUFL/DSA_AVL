@@ -45,53 +45,53 @@ template <class T> class AVLNode {
   // This has no loops or recursion, so it takes O(1) time.
   // Rotates the current node to the left, returning the new root so that the
   // caller can replace the child pointer.
-  AVLNode<T> *rotateLeft() {
+  AVLNode<T> *rotate_left() {
     if (right == nullptr)
       return this;
 
-    auto newRoot = right;
-    right = newRoot->left;
-    newRoot->left = this;
+    auto new_root = right;
+    right = new_root->left;
+    new_root->left = this;
 
-    recalculateHeightBalance();
-    newRoot->recalculateHeightBalance();
+    recalculate_height_balance();
+    new_root->recalculate_height_balance();
 
-    return newRoot;
+    return new_root;
   }
   // This has no loops or recursion, so it takes O(1) time.
   // Rotates the current node to the right, returning the new root so that the
   // caller can replace the child pointer.
-  AVLNode<T> *rotateRight() {
+  AVLNode<T> *rotate_right() {
 
     if (left == nullptr)
       return this;
 
-    auto newRoot = left;
-    left = newRoot->right;
-    newRoot->right = this;
+    auto new_root = left;
+    left = new_root->right;
+    new_root->right = this;
 
-    recalculateHeightBalance();
-    newRoot->recalculateHeightBalance();
+    recalculate_height_balance();
+    new_root->recalculate_height_balance();
 
-    return newRoot;
+    return new_root;
   }
 
   // This balances this node of the tree (without recursion), doing 2 O(1)
   // rotations if necessary, making it O(1).
-  AVLNode<T> *balanceSubtree() {
+  AVLNode<T> *balance_subtree() {
     if (balance == 2) {
       if (left->balance == 1) {
-        return rotateRight();
+        return rotate_right();
       } else if (left->balance == -1) {
-        left = left->rotateLeft();
-        return rotateRight();
+        left = left->rotate_left();
+        return rotate_right();
       }
     } else if (balance == -2) {
       if (right->balance == -1) {
-        return rotateLeft();
+        return rotate_left();
       } else if (right->balance == 1) {
-        right = right->rotateRight();
-        return rotateLeft();
+        right = right->rotate_right();
+        return rotate_left();
       }
     }
     return this;
@@ -100,7 +100,7 @@ template <class T> class AVLNode {
   // This is O(1) as it does not loop at all.
   // This requires that the left/right branches have been recalculated (order
   // matters).
-  inline void recalculateHeightBalance() {
+  inline void recalculate_height_balance() {
     height = 0;
     if (left != nullptr)
       height = left->height + 1;
@@ -125,8 +125,8 @@ template <class T> class AVLNode {
       }
 
       if (success) {
-        left->recalculateHeightBalance();
-        left = left->balanceSubtree();
+        left->recalculate_height_balance();
+        left = left->balance_subtree();
         return true;
       }
     } else if (item > value) {
@@ -138,8 +138,8 @@ template <class T> class AVLNode {
       }
 
       if (success) {
-        right->recalculateHeightBalance();
-        right = right->balanceSubtree();
+        right->recalculate_height_balance();
+        right = right->balance_subtree();
         return true;
       }
     }
@@ -209,11 +209,11 @@ template <class T> class AVLNode {
         auto current = stack.top();
         stack.pop();
         auto parent = stack.top();
-        current->recalculateHeightBalance();
+        current->recalculate_height_balance();
         if (parent->left == current) {
-          parent->left = current->balanceSubtree();
+          parent->left = current->balance_subtree();
         } else if (parent->right == current) {
-          parent->right = current->balanceSubtree();
+          parent->right = current->balance_subtree();
         }
       }
 
@@ -240,7 +240,7 @@ template <class T> class AVLTreeInorder {
     std::stack<AVLNode<T> *> stack;
 
   public:
-    // Required typedefs for STL compatibility (only used in removeInorder for
+    // Required typedefs for STL compatibility (only used in remove_inorder for
     // std::advance, but added for correctness)
     using value_type = T;
     using difference_type = std::ptrdiff_t;
@@ -312,7 +312,7 @@ template <class T> class AVLTreePreorder {
     std::stack<AVLNode<T> *> stack;
 
   public:
-    // Required typedefs for STL compatibility (only used in removeInorder for
+    // Required typedefs for STL compatibility (only used in remove_inorder for
     // std::advance, but added for correctness)
     using value_type = T;
     using difference_type = std::ptrdiff_t;
@@ -372,7 +372,7 @@ template <class T> class AVLTreePostorder {
     std::stack<AVLNode<T> *> stack;
 
   public:
-    // Required typedefs for STL compatibility (only used in removeInorder for
+    // Required typedefs for STL compatibility (only used in remove_inorder for
     // std::advance, but added for correctness)
     using value_type = T;
     using difference_type = std::ptrdiff_t;
@@ -449,7 +449,7 @@ public:
 
   // Returns the height of the tree. (this is one more than the root's height as
   // thats 0-indexed).
-  int getHeight() { return (root == nullptr ? 0 : root->height + 1); }
+  int get_height() { return (root == nullptr ? 0 : root->height + 1); }
 
   // Inserts an item into the tree, returning false if it already exists.
   bool insert(T &&item) {
@@ -460,8 +460,8 @@ public:
       auto success = root->insert(std::move(item));
 
       if (success) {
-        root->recalculateHeightBalance();
-        root = root->balanceSubtree();
+        root->recalculate_height_balance();
+        root = root->balance_subtree();
         return true;
       }
     }
@@ -479,8 +479,8 @@ public:
       root = root->remove();
       delete old; // item could be invalid after this.
 
-      root->recalculateHeightBalance();
-      root = root->balanceSubtree();
+      root->recalculate_height_balance();
+      root = root->balance_subtree();
 
       return true;
     }
@@ -527,15 +527,15 @@ public:
 
       if (explored.empty()) {
         // root
-        root->recalculateHeightBalance();
-        root = root->balanceSubtree();
+        root->recalculate_height_balance();
+        root = root->balance_subtree();
       } else {
         auto parent = explored.top();
-        current->recalculateHeightBalance();
+        current->recalculate_height_balance();
         if (parent->left == current) {
-          parent->left = current->balanceSubtree();
+          parent->left = current->balance_subtree();
         } else if (parent->right == current) {
-          parent->right = current->balanceSubtree();
+          parent->right = current->balance_subtree();
         }
       }
     }
