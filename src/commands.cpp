@@ -5,7 +5,9 @@
 #include <iterator>
 
 /**
- * Returns the length of the read string (or -1 for failure)
+ * Returns the length of the read number (or -1 for failure)
+ * Stores the read value into output.
+ * Takes in where the number should start.
  */
 int readNum(const std::string &command, std::size_t start, int &output) {
   int l = 0;
@@ -23,7 +25,9 @@ int readNum(const std::string &command, std::size_t start, int &output) {
 }
 
 /**
- * Returns the length of the read string (or -1 for failure)
+ * Returns the length of the read id (or -1 for failure)
+ * Stores the read id into output.
+ * Takes in where the id should start.
  */
 int readID(const std::string &command, std::size_t start, std::string &output) {
   if (start > command.length() - 8)
@@ -42,6 +46,9 @@ int readID(const std::string &command, std::size_t start, std::string &output) {
 
 /**
  * Returns the length of the read string (or -1 for failure)
+ * - (this includes quotes)
+ * Stores the read string into output. (This does not include quotes)
+ * Takes in where the string should start.
  */
 int readName(const std::string &command, std::size_t start,
              std::string &output) {
@@ -64,6 +71,11 @@ int readName(const std::string &command, std::size_t start,
   return -1;
 }
 
+/***
+ * Does the processing of instructions with an internal tree.
+ * Uses generic istream and ostreams (as references)
+ * This allows the testing code to use sstreams to test the parser.
+ */
 void command_parser(std::istream &input, std::ostream &output) {
   AVLTree<Student> tree;
 
@@ -71,7 +83,13 @@ void command_parser(std::istream &input, std::ostream &output) {
     std::string command;
     std::getline(input, command);
 
+    // A series of if statements check the start of the command for a given
+    // keyword. This would be more efficient as a "tree", but that would be
+    // harder to maintain. All commands will generally print "unsuccessful" if
+    // they are given invalid arguments.
     if (command.compare(0, 7, "insert ") == 0) {
+      // This command inserts a student record into the tree given a name and
+      // id. If the student id is already there, it fails.
       int offset = 7;
 
       std::string name;
@@ -100,6 +118,8 @@ void command_parser(std::istream &input, std::ostream &output) {
         output << "unsuccessful" << std::endl;
       }
     } else if (command.compare(0, 7, "remove ") == 0) {
+      // This command removes a student given an id. If it fails to find the
+      // student, it prints unsuccessful.
       int offset = 7;
 
       std::string search_string;
@@ -123,6 +143,9 @@ void command_parser(std::istream &input, std::ostream &output) {
 
       output << "unsuccessful" << std::endl;
     } else if (command.compare(0, 7, "search ") == 0) {
+      // This command searches for a student given an id or name, printing the
+      // one that wasn't provided when it succeeds. If it fails to find the
+      // student, it prints unsuccessful.
       int offset = 7;
 
       std::string search_string;
@@ -168,6 +191,8 @@ void command_parser(std::istream &input, std::ostream &output) {
 
     } else if (command.compare(0, 12, "printInorder") == 0 &&
                command.size() == 12) {
+      // This command prints the contents of the tree using inorder traversal,
+      // using the iterator subclass I made.
       bool comma = false;
       for (auto &item : tree.inorder()) {
         if (comma)
@@ -180,7 +205,8 @@ void command_parser(std::istream &input, std::ostream &output) {
       output << std::endl;
     } else if (command.compare(0, 13, "printPreorder") == 0 &&
                command.size() == 13) {
-
+      // This command prints the contents of the tree using preorder traversal,
+      // using the iterator subclass I made.
       bool comma = false;
       for (auto &item : tree.preorder()) {
         if (comma)
@@ -193,7 +219,8 @@ void command_parser(std::istream &input, std::ostream &output) {
       output << std::endl;
     } else if (command.compare(0, 14, "printPostorder") == 0 &&
                command.size() == 14) {
-
+      // This command prints the contents of the tree using postorder traversal,
+      // using the iterator subclass I made.
       bool comma = false;
       for (auto &item : tree.postorder()) {
         if (comma)
@@ -206,9 +233,14 @@ void command_parser(std::istream &input, std::ostream &output) {
       output << std::endl;
     } else if (command.compare(0, 15, "printLevelCount") == 0 &&
                command.size() == 15) {
+      // This simply prints the height of the tree.
       output << tree.getHeight() << std::endl;
 
     } else if (command.compare(0, 14, "removeInorder ") == 0) {
+      // This removes an element using the inorder iterator.
+      // I realized my iterators weren't fully valid since I used std::advance
+      // which needed some properties. Advance could be replaced with a loop
+      // that calls iter++ that many times, but I wanted to use new methods.
       int offset = 14;
 
       int out = 0;
@@ -216,8 +248,6 @@ void command_parser(std::istream &input, std::ostream &output) {
 
       if (num_len != -1 &&
           (std::size_t)(offset + num_len) == command.length()) {
-        std::cerr << "Read " << num_len << std::endl;
-
         auto iterator = tree.inorder().begin();
 
         std::advance(iterator, out);
@@ -231,6 +261,7 @@ void command_parser(std::istream &input, std::ostream &output) {
       output << "unsuccessful" << std::endl;
 
     } else if (!command.empty()) {
+      // No command is a failure.
       output << "unsuccessful" << std::endl;
     }
   }

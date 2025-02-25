@@ -4,7 +4,6 @@
  * 98781382
  */
 
-#include <cstdint>
 #include <functional>
 #include <iostream>
 #include <stack>
@@ -25,8 +24,10 @@ template <class T> class AVLNode {
   int height = 0;
   int balance = 0;
 
+  // A node should be made with an item, no default constructor.
   AVLNode(T &&item) : value(std::move(item)) {}
   AVLNode() = delete;
+  // Copying a node should be explicit as its potentially expensive.
   explicit AVLNode(const AVLNode &other) {
     value = T(other.value);
     if (other.left != nullptr) {
@@ -36,8 +37,14 @@ template <class T> class AVLNode {
       right = new AVLNode<T>(*other.right);
     }
   }
+  ~AVLNode() {
+    delete left;
+    delete right;
+  }
 
   // This has no loops or recursion, so it takes O(1) time.
+  // Rotates the current node to the left, returning the new root so that the
+  // caller can replace the child pointer.
   AVLNode<T> *rotateLeft() {
     if (right == nullptr)
       return this;
@@ -52,7 +59,10 @@ template <class T> class AVLNode {
     return newRoot;
   }
   // This has no loops or recursion, so it takes O(1) time.
+  // Rotates the current node to the right, returning the new root so that the
+  // caller can replace the child pointer.
   AVLNode<T> *rotateRight() {
+
     if (left == nullptr)
       return this;
 
@@ -102,6 +112,8 @@ template <class T> class AVLNode {
               (right == nullptr ? 0 : (right->height + 1));
   }
 
+  // Tries to insert an element into the tree, rebalancing upwards on success.
+  // Returns false if the element already exists, otherwise true.
   bool insert(T &&item) {
     bool success = false;
     if (item < value) {
@@ -138,15 +150,30 @@ template <class T> class AVLNode {
   // inorder value to replace itself. With 1 child, it's O(1) The caller is
   // responsible for deleting the old pointer and rebalancing everything above
   // the returned node. (i.e parents going up)
+  // This method returns the new root node after removing this one. Since it has
+  // to do work after moving its children around, it doesn't `delete` itself.
+  // The caller is responsible for that.
   AVLNode<T> *remove() {
     if (left == nullptr && right == nullptr) {
       return nullptr;
     } else if (left == nullptr) {
       // only right exists
-      return right;
+      auto output = right;
+
+      // Make sure children are null so that destructor won't kill them.
+      left = nullptr;
+      right = nullptr;
+
+      return output;
     } else if (right == nullptr) {
       // only left exists
-      return left;
+      auto output = left;
+
+      // Make sure children are null so that destructor won't kill them.
+      left = nullptr;
+      right = nullptr;
+
+      return output;
     } else {
       // Both left and right exist.
       // Generally we want the leftmost child of the right node as the new root.
@@ -190,10 +217,16 @@ template <class T> class AVLNode {
         }
       }
 
+      // Make sure children are null so that destructor won't kill them.
+      left = nullptr;
+      right = nullptr;
+
       return current;
     }
   }
 
+  // Allow the iterators and trees access to the node internals in a limited
+  // fashion. We only want these classes to be able to access left/right etc.
   friend class AVLTree<T>;
   friend class AVLTreeInorder<T>;
   friend class AVLTreePreorder<T>;
@@ -219,6 +252,7 @@ template <class T> class AVLTreeInorder {
     Iterator(AVLTree<T> &tree) {
       auto current = tree.root;
 
+      // Inorder traversal starts at leftmost node.
       while (current != nullptr) {
         stack.push(current);
         current = current->left;
@@ -228,12 +262,13 @@ template <class T> class AVLTreeInorder {
     bool operator==(const Iterator &other) { return stack == other.stack; }
     bool operator!=(const Iterator &other) { return stack != other.stack; }
     Iterator operator++() {
+      // Stack based inorder traversal.
       if (stack.empty())
         return *this;
 
       // If there is a right branch, go into it (and as far left as you can)
       if (stack.top()->right != nullptr) {
-        auto current = stack.top()->right;
+        AVLNode<T> *current = stack.top()->right;
 
         while (current != nullptr) {
           stack.push(current);
@@ -242,7 +277,7 @@ template <class T> class AVLTreeInorder {
       } else {
         // If no right branch, go up a level (until you aren't on a right branch
         // anymore, since those are already explored.)
-        auto current = stack.top();
+        AVLNode<T> *current = stack.top();
         stack.pop();
         while (!stack.empty() && stack.top()->right == current) {
           current = stack.top();
@@ -265,6 +300,7 @@ public:
   AVLTreeInorder() = delete;
   AVLTreeInorder(AVLTree<T> &tree) : tree(&tree) {}
 
+  // For for loops
   Iterator begin() { return Iterator(*tree); }
   Iterator end() { return Iterator(); }
 };
@@ -285,11 +321,16 @@ template <class T> class AVLTreePreorder {
     using iterator_category = std::forward_iterator_tag;
 
     Iterator() {}
-    Iterator(AVLTree<T> &tree) { stack.push(tree.root); }
+    Iterator(AVLTree<T> &tree) {
+      // Preorder starts at root.
+      stack.push(tree.root);
+    }
 
     bool operator==(const Iterator &other) { return stack == other.stack; }
     bool operator!=(const Iterator &other) { return stack != other.stack; }
     Iterator operator++() {
+      // Stack based preorder traversal. Simplest one.
+
       if (stack.empty())
         return *this;
 
@@ -320,6 +361,7 @@ public:
   AVLTreePreorder() = delete;
   AVLTreePreorder(AVLTree<T> &tree) : tree(&tree) {}
 
+  // For for loops
   Iterator begin() { return Iterator(*tree); }
   Iterator end() { return Iterator(); }
 };
@@ -340,6 +382,7 @@ template <class T> class AVLTreePostorder {
 
     Iterator() {}
     Iterator(AVLTree<T> &tree) {
+      // Preorder starts at leftmost node.
       auto current = tree.root;
 
       while (current != nullptr) {
@@ -351,6 +394,7 @@ template <class T> class AVLTreePostorder {
     bool operator==(const Iterator &other) { return stack == other.stack; }
     bool operator!=(const Iterator &other) { return stack != other.stack; }
     Iterator operator++() {
+      // Stack based postorder traversal. Easier than inorder.
       if (stack.empty())
         return *this;
 
@@ -386,6 +430,7 @@ public:
   AVLTreePostorder() = delete;
   AVLTreePostorder(AVLTree<T> &tree) : tree(&tree) {}
 
+  // For for loops
   Iterator begin() { return Iterator(*tree); }
   Iterator end() { return Iterator(); }
 };
@@ -395,14 +440,18 @@ template <class T> class AVLTree {
   AVLNode<T> *root = nullptr;
 
 public:
-  ~AVLTree() {
-    if (root != nullptr)
-      delete root;
-    root = nullptr;
+  AVLTree() {};
+  // Only copy a tree explicitly.
+  explicit AVLTree(const AVLTree<T> &other) {
+    root = new AVLNode<T>(*other.root);
   }
+  ~AVLTree() { delete root; }
 
+  // Returns the height of the tree. (this is one more than the root's height as
+  // thats 0-indexed).
   int getHeight() { return (root == nullptr ? 0 : root->height + 1); }
 
+  // Inserts an item into the tree, returning false if it already exists.
   bool insert(T &&item) {
     if (root == nullptr) {
       root = new AVLNode<T>(std::move(item));
@@ -419,6 +468,7 @@ public:
     return false;
   }
 
+  // Removes an item from the tree, returning false if its not found.
   bool remove(const T &item) {
     // IMPL detail, item reference could be invalid after deleting the owner
     // node.
@@ -427,7 +477,7 @@ public:
     if (item == root->value) {
       auto old = root;
       root = root->remove();
-      delete old;
+      delete old; // item could be invalid after this.
 
       root->recalculateHeightBalance();
       root = root->balanceSubtree();
@@ -435,6 +485,7 @@ public:
       return true;
     }
 
+    // Keep track of explored nodes in order to rebalance after removal.
     std::stack<AVLNode<T> *> explored;
     auto current = root;
     bool success = false;
@@ -492,11 +543,13 @@ public:
     return success;
   }
 
+  // The helper methods to create the traversal iterators.
   inline AVLTreeInorder<T> inorder() { return AVLTreeInorder<T>(*this); }
   inline AVLTreePreorder<T> preorder() { return AVLTreePreorder<T>(*this); }
   inline AVLTreePostorder<T> postorder() { return AVLTreePostorder<T>(*this); }
 
   // Find a node using a compare function. a < b -> comp(a,b) < 0
+  // Useful for searching by the index.
   T *find(std::function<int(const T &)> f) {
     auto current = root;
 
@@ -513,6 +566,7 @@ public:
 
     return nullptr;
   }
+
   // Find a node using a linear search. necessary when searching for a non-index
   // key.
   T *find_linear(std::function<bool(const T &)> f) {
@@ -525,6 +579,8 @@ public:
     return nullptr;
   }
 
+  // Prints out the tree using a simple format so that it looks correct (but
+  // sideways) in the terminal.
   void debug_print() {
     debug_print(root, 0);
     std::cerr << std::endl;
@@ -539,6 +595,9 @@ public:
     }
   }
 
+  // Define that the iterators can see the private members of this class for
+  // traversal. We don't want outside classes to access root directly.
+  // This is reflected on.
   friend class AVLTreeInorder<T>;
   friend class AVLTreePreorder<T>;
   friend class AVLTreePostorder<T>;
