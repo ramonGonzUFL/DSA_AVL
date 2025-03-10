@@ -18,6 +18,8 @@ int read_num(const std::string &command, std::size_t start, int &output) {
       break;
   }
 
+  if (l == 0)
+    return -1;
   try {
     output = std::stoi(
         std::string(command.data() + start, command.data() + start + l));
@@ -190,7 +192,7 @@ void command_parser(std::istream &input, std::ostream &output) {
           (std::size_t)(offset + name_size) == command.length()) {
 
         bool fail = true;
-        for (auto &item : tree.inorder()) {
+        for (auto &item : tree.preorder()) {
           if (item.name == search_string) {
             fail = false;
             output << item.id << std::endl;

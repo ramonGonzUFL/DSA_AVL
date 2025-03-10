@@ -323,7 +323,8 @@ template <class T> class AVLTreePreorder {
     Iterator() {}
     Iterator(AVLTree<T> &tree) {
       // Preorder starts at root.
-      stack.push(tree.root);
+      if (tree.root != nullptr)
+        stack.push(tree.root);
     }
 
     bool operator==(const Iterator &other) { return stack == other.stack; }
