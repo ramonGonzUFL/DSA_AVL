@@ -388,7 +388,7 @@ template <class T> class AVLTreePostorder {
 
       while (current != nullptr) {
         stack.push(current);
-        current = current->left;
+        current = current->left == nullptr ? current->right : current->left;
       }
     }
 
@@ -411,7 +411,7 @@ template <class T> class AVLTreePostorder {
 
         while (current != nullptr) {
           stack.push(current);
-          current = current->left;
+          current = current->left == nullptr ? current->right : current->left;
         }
       }
 

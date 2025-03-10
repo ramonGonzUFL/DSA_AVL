@@ -267,9 +267,17 @@ void command_parser(std::istream &input, std::ostream &output) {
 
       if (num_len != -1 &&
           (std::size_t)(offset + num_len) == command.length()) {
-        auto iterator = tree.inorder().begin();
+        auto iterable = tree.inorder();
+        auto iterator = iterable.begin();
+        auto iterator_end = iterable.end();
 
-        std::advance(iterator, out);
+        for (int i = 0; i < out && iterator != iterator_end; i++) {
+          ++iterator;
+        }
+        if (iterator == iterator_end) {
+          output << "unsuccessful" << std::endl;
+          continue;
+        }
 
         auto &a = *iterator;
 

@@ -5,7 +5,6 @@
  */
 
 #include <string>
-#include <vector>
 
 // Class is in header entirely since it is all inline.
 struct Student {
